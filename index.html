@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<!-- ===== 核心防误触设置 ===== -->
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,minimum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<title>摩斯密码翻译器</title>
+
+<!-- Font Awesome 图标 -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<style>
+/* ============ 全局防误触 ============ */
+*{
+  margin:0;padding:0;box-sizing:border-box;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+}
+html{
+  -ms-touch-action:manipulation;
+  touch-action:manipulation;
+  /* 禁止iOS文本自动调整 */
+  -webkit-text-size-adjust:100%;
+  -ms-text-size-adjust:100%;
+}
+textarea,input{-webkit-user-select:text;user-select:text}
+
+/* ============ 设计变量 ============ */
+:root{
+  --grad1:#667eea;--grad2:#764ba2;
+  --bg:#0b0e17;--card:rgba(22,27,45,0.95);
+  --glass:rgba(255,255,255,0.06);
+  --border:rgba(255,255,255,0.08);
+  --text:#e2e8f0;--sub:#64748b;
+  --accent:#818cf8;--success:#34d399;
+  --warn:#fbbf24;--danger:#f87171;
+  --radius:18px;
+}
+
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  /* 动态渐变背景 */
+  background-image:
+    radial-gradient(ellipse at 20% 0%,rgba(99,102,241,0.15) 0%,transparent 50%),
+    radial-gradient(ellipse at 80% 100%,rgba(168,85,247,0.1) 0%,transparent 50%);
+  padding:16px;
+  padding-top:max(16px,env(safe-area-inset-top));
+  padding-bottom:max(16px,env(safe-area-inset-bottom));
+  overscroll-behavior:none;
+}
+
+/* ============ 顶部 ============ */
+.header{text-align:center;padding:16px 0 24px}
+.logo{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:56px;height:56px;border-radius:16px;
+  background:linear-gradient(135deg,var(--grad1),var(--grad2));
+  margin-bottom:14px;font-size:24px;color:#fff;
+  box-shadow:0 8px 30px rgba(99,102,241,0.35);
+}
+.header h1{
+  font-size:22px;font-weight:700;letter-spacing:0.5px;
+  background:linear-gradient(135deg,#c7d2fe,#e9d5ff);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.header .sub{font-size:12px;color:var(--sub);margin-top:6px}
+
+/* ============ 模式切换 ============ */
+.mode-switch{
+  display:flex;background:var(--glass);border-radius:14px;
+  padding:4px;margin-bottom:20px;border:1px solid var(--border);
+}
+.mode-btn{
+  flex:1;padding:12px 0;text-align:center;border-radius:11px;
+  font-size:14px;font-weight:600;border:none;outline:none;
+  background:transparent;color:var(--sub);cursor:pointer;
+  transition:all .3s ease;display:flex;align-items:center;
+  justify-content:center;gap:6px;
+}
+.mode-btn.active{
+  background:linear-gradient(135deg,var(--grad1),var(--grad2));
+  color:#fff;
+  box-shadow:0 4px 15px rgba(99,102,241,0.3);
+}
+
+/* ============ 卡片 ============ */
+.card{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:18px;margin-bottom:16px;
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  box-shadow:0 4px 24px rgba(0,0,0,0.2);
+}
+.card-head{
+  display:flex;justify-content:space-between;
+  align-items:center;margin-bottom:12px;
+}
+.card-label{
+  font-size:13px;font-weight:600;color:var(--accent);
+  display:flex;align-items:center;gap:6px;
+}
+.card-tools{display:flex;gap:8px}
+.tool-btn{
+  width:34px;height:34px;border-radius:10px;
+  background:var(--glass);border:1px solid var(--border);
+  color:var(--sub);display:flex;align-items:center;
+  justify-content:center;cursor:pointer;font-size:13px;
+  transition:all .2s;
+}
+.tool-btn:active{background:rgba(129,140,248,0.2);color:var(--accent)}
+
+/* 文本框 */
+.textarea{
+  width:100%;min-height:110px;max-height:200px;
+  background:rgba(0,0,0,0.25);
+  border:1.5px solid var(--border);border-radius:12px;
+  padding:14px;font-size:15px;line-height:1.7;
+  color:var(--text);resize:none;outline:none;
+  font-family:inherit;transition:border .3s;
+}
+.textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(129,140,248,0.15)}
+.textarea::placeholder{color:var(--sub)}
+.textarea.morse{font-family:'Courier New',monospace;font-size:14px;letter-spacing:1px}
+
+/* 字符统计 */
+.meta-row{
+  display:flex;justify-content:space-between;
+  margin-top:8px;font-size:11px;color:var(--sub)
+}
+
+/* ============ 主按钮 ============ */
+.action-btn{
+  width:100%;padding:16px;border:none;border-radius:14px;
+  font-size:16px;font-weight:700;color:#fff;
+  background:linear-gradient(135deg,var(--grad1),var(--grad2));
+  box-shadow:0 6px 25px rgba(99,102,241,0.35);
+  cursor:pointer;margin:20px 0;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  transition:all .2s;position:relative;overflow:hidden;
+}
+.action-btn:active{transform:scale(0.97);box-shadow:0 2px 10px rgba(99,102,241,0.3)}
+.action-btn .ripple{
+  position:absolute;border-radius:50%;
+  background:rgba(255,255,255,0.3);
+  transform:scale(0);animation:ripple .6s linear;
+}
+@keyframes ripple{to{transform:scale(4);opacity:0}}
+
+/* ============ 常用短语 ============ */
+.phrases{margin-bottom:20px}
+.phrases-title{
+  font-size:13px;color:var(--sub);margin-bottom:10px;
+  display:flex;align-items:center;gap:6px;
+}
+.phrase-list{display:flex;flex-wrap:wrap;gap:8px}
+.phrase-chip{
+  padding:8px 14px;border-radius:20px;
+  background:var(--glass);border:1px solid var(--border);
+  font-size:12px;color:var(--text);cursor:pointer;
+  transition:all .2s;white-space:nowrap;
+}
+.phrase-chip:active{background:rgba(129,140,248,0.2);border-color:var(--accent)}
+
+/* ============ 参考表 ============ */
+.ref-toggle{
+  display:flex;align-items:center;justify-content:center;
+  gap:8px;padding:12px;border-radius:12px;
+  background:var(--glass);border:1px solid var(--border);
+  color:var(--sub);font-size:13px;cursor:pointer;
+  margin-bottom:16px;transition:all .2s;
+}
+.ref-toggle:active{background:rgba(129,140,248,0.15)}
+.ref-table{
+  display:none;background:var(--card);
+  border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px;margin-bottom:16px;
+}
+.ref-table.show{display:block;animation:slideDown .3s ease}
+@keyframes slideDown{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+.ref-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:6px;
+}
+.ref-item{
+  text-align:center;padding:8px 4px;border-radius:8px;
+  background:var(--glass);font-size:11px;
+}
+.ref-item .char{font-weight:700;color:var(--accent);font-size:14px;display:block;margin-bottom:2px}
+.ref-item .code{color:var(--sub);font-family:'Courier New',monospace;letter-spacing:1px}
+
+/* ============ Toast ============ */
+.toast{
+  position:fixed;bottom:60px;left:50%;
+  transform:translateX(-50%) translateY(20px);
+  padding:12px 22px;border-radius:30px;
+  background:var(--card);color:var(--text);
+  font-size:13px;font-weight:500;
+  border:1px solid var(--border);
+  box-shadow:0 8px 30px rgba(0,0,0,0.4);
+  display:flex;align-items:center;gap:8px;
+  opacity:0;visibility:hidden;transition:all .35s ease;z-index:999;
+}
+.toast.show{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
+
+/* ============ 底部 ============ */
+.footer{text-align:center;padding:20px 0;font-size:11px;color:var(--sub)}
+.footer .dot{
+  display:inline-block;width:6px;height:6px;
+  border-radius:50%;background:var(--success);
+  margin-right:4px;vertical-align:middle;
+  animation:blink 2s infinite;
+}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+</style>
+</head>
+<body>
+
+<!-- ===== 顶部 ===== -->
+<div class="header">
+  <div class="logo"><i class="fas fa-satellite-dish"></i></div>
+  <h1>摩斯密码翻译器</h1>
+  <div class="sub">支持中文 · 英文 · 数字 · 标点 全字符加解密</div>
+</div>
+
+<!-- ===== 模式切换 ===== -->
+<div class="mode-switch">
+  <button class="mode-btn active" onclick="setMode('encrypt')" id="modeEncrypt">
+    <i class="fas fa-lock"></i> 文字→摩斯码
+  </button>
+  <button class="mode-btn" onclick="setMode('decrypt')" id="modeDecrypt">
+    <i class="fas fa-unlock"></i> 摩斯码→文字
+  </button>
+</div>
+
+<!-- ===== 输入卡片 ===== -->
+<div class="card">
+  <div class="card-head">
+    <div class="card-label"><i class="fas fa-pen-fancy"></i> <span id="inputLabel">输入文字</span></div>
+    <div class="card-tools">
+      <button class="tool-btn" onclick="pasteInput()" title="粘贴"><i class="fas fa-paste"></i></button>
+      <button class="tool-btn" onclick="clearAll()" title="清空"><i class="fas fa-eraser"></i></button>
+    </div>
+  </div>
+  <textarea class="textarea" id="inputBox" placeholder="请输入中文、英文或数字..." oninput="onInput()"></textarea>
+  <div class="meta-row">
+    <span id="charInfo">0 字符</span>
+    <span id="encInfo">UTF-16 编码</span>
+  </div>
+</div>
+
+<!-- ===== 操作按钮 ===== -->
+<button class="action-btn" id="actionBtn" onclick="doAction(event)">
+  <i class="fas fa-bolt"></i>
+  <span id="actionText">开始加密</span>
+</button>
+
+<!-- ===== 输出卡片 ===== -->
+<div class="card">
+  <div class="card-head">
+    <div class="card-label"><i class="fas fa-file-code"></i> <span id="outputLabel">摩斯密码</span></div>
+    <div class="card-tools">
+      <button class="tool-btn" onclick="swapContent()" title="互换"><i class="fas fa-exchange-alt"></i></button>
+      <button class="tool-btn" onclick="copyOutput()" title="复制"><i class="fas fa-copy"></i></button>
+    </div>
+  </div>
+  <textarea class="textarea morse" id="outputBox" readonly placeholder="结果将显示在这里..."></textarea>
+  <div class="meta-row">
+    <span id="outputInfo">等待转换</span>
+    <span id="timeInfo"></span>
+  </div>
+</div>
+
+<!-- ===== 常用短语 ===== -->
+<div class="phrases">
+  <div class="phrases-title"><i class="fas fa-star"></i> 快捷短语</div>
+  <div class="phrase-list">
+    <div class="phrase-chip" onclick="fillPhrase('你好世界')">你好世界</div>
+    <div class="phrase-chip" onclick="fillPhrase('SOS')">SOS</div>
+    <div class="phrase-chip" onclick="fillPhrase('我爱你')">我爱你</div>
+    <div class="phrase-chip" onclick="fillPhrase('Hello')">Hello</div>
+    <div class="phrase-chip" onclick="fillPhrase('早上好')">早上好</div>
+    <div class="phrase-chip" onclick="fillPhrase('谢谢')">谢谢</div>
+    <div class="phrase-chip" onclick="fillPhrase('加油')">加油</div>
+    <div class="phrase-chip" onclick="fillPhrase('2025')">2025</div>
+  </div>
+</div>
+
+<!-- ===== 参考表 ===== -->
+<div class="ref-toggle" onclick="toggleRef()">
+  <i class="fas fa-book"></i> 摩斯密码参考表
+  <i class="fas fa-chevron-down" id="refArrow"></i>
+</div>
+<div class="ref-table" id="refTable"></div>
+
+<!-- ===== 底部 ===== -->
+<div class="footer">
+  <span class="dot"></span> 本地实时转换 · 支持中文Unicode编码<br>
+  <span style="margin-top:4px;display:inline-block">© 2025 Morse Translator Pro</span>
+</div>
+
+<!-- ===== Toast ===== -->
+<div class="toast" id="toast">
+  <i class="fas fa-check-circle" id="toastIcon"></i>
+  <span id="toastMsg">成功</span>
+</div>
+
+<script>
+// ===========================
+// 摩斯密码映射表（国际标准）
+// ===========================
+const MORSE = {
+  'A':'.-','B':'-...','C':'-.-.','D':'-..','E':'.','F':'..-.','G':'--.','H':'....',
+  'I':'..','J':'.---','K':'-.-','L':'.-..','M':'--','N':'-.','O':'---','P':'.--.',
+  'Q':'--.-','R':'.-.','S':'...','T':'-','U':'..-','V':'...-','W':'.--','X':'-..-',
+  'Y':'-.--','Z':'--..','0':'-----','1':'.----','2':'..---','3':'...--','4':'....-',
+  '5':'.....','6':'-....','7':'--...','8':'---..','9':'----.',
+  '.':'.-.-.-',',':'--..--','?':'..--..','!':'-.-.--','/':'-..-.','(':'-.--.',
+  ')':'-.--.-','&':'.-...',':':'---...',';':'-.-.-.','=':'-...-','+':'.-.-.',
+  '-':'-....-','_':'..--.-','"':'.-..-.','@':'.--.-.','$':'...-..-',"'":'.----.',
+  ' ':'/'
+};
+const RMORSE = {};
+for(const k in MORSE) RMORSE[MORSE[k]]=k;
+
+let currentMode = 'encrypt';
+
+// ===========================
+// 模式切换
+// ===========================
+function setMode(mode){
+  currentMode = mode;
+  document.getElementById('modeEncrypt').classList.toggle('active', mode==='encrypt');
+  document.getElementById('modeDecrypt').classList.toggle('active', mode==='decrypt');
+  
+  const inp = document.getElementById('inputBox');
+  const out = document.getElementById('outputBox');
+  
+  if(mode==='encrypt'){
+    document.getElementById('inputLabel').textContent='输入文字';
+    document.getElementById('outputLabel').textContent='摩斯密码';
+    document.getElementById('actionText').textContent='开始加密';
+    inp.placeholder='请输入中文、英文或数字...';
+    inp.classList.remove('morse');
+    out.classList.add('morse');
+  } else {
+    document.getElementById('inputLabel').textContent='输入摩斯码';
+    document.getElementById('outputLabel').textContent='解密文字';
+    document.getElementById('actionText').textContent='开始解密';
+    inp.placeholder='输入摩斯码，字符间用空格分隔...';
+    inp.classList.add('morse');
+    out.classList.remove('morse');
+  }
+}
+
+// ===========================
+// 中文加密：Unicode → Hex → Morse
+// ===========================
+function encryptText(text){
+  if(!text.trim()) return '';
+  let result = [];
+  
+  for(let ch of text){
+    const upper = ch.toUpperCase();
+    if(ch === '\n'){
+      result.push('\n');
+    } else if(MORSE[upper]){
+      result.push(MORSE[upper]);
+    } else {
+      // 中文或特殊字符 → 转 Unicode Hex → 每位转摩斯
+      const hex = ch.codePointAt(0).toString(16).toUpperCase().padStart(4,'0');
+      const morseParts = hex.split('').map(h => MORSE[h]||'');
+      result.push('{'+morseParts.join(' ')+'}');
+    }
+  }
+  return result.join(' ');
+}
+
+// ===========================
+// 解密：Morse → 文字（含中文还原）
+// ===========================
+function decryptMorse(morse){
+  if(!morse.trim()) return '';
+  let result = '';
+  // 先处理花括号中的中文编码
+  const processed = morse.replace(/\{([^}]+)\}/g, (match, inner)=>{
+    const parts = inner.trim().split(/\s+/);
+    let hex = '';
+    for(let p of parts){
+      hex += RMORSE[p]||'';
+    }
+    if(hex) return String.fromCodePoint(parseInt(hex,16));
+    return '?';
+  });
+  
+  // 处理普通摩斯码
+  const tokens = processed.split(' ');
+  for(let t of tokens){
+    if(t==='') continue;
+    if(t==='/') result += ' ';
+    else if(t==='\n') result += '\n';
+    else if(RMORSE[t]) result += RMORSE[t];
+    else if(t.length===1 && t.codePointAt(0)>127) result += t; // 已还原的中文
+    else result += t; // 原样保留
+  }
+  return result;
+}
+
+// ===========================
+// 操作执行
+// ===========================
+function doAction(e){
+  // 按钮涟漪
+  const btn = document.getElementById('actionBtn');
+  const circle = document.createElement('span');
+  circle.classList.add('ripple');
+  const d = Math.max(btn.clientWidth, btn.clientHeight);
+  circle.style.width=circle.style.height=d+'px';
+  const rect = btn.getBoundingClientRect();
+  circle.style.left = (e.clientX||rect.left+rect.width/2) - rect.left - d/2 + 'px';
+  circle.style.top = (e.clientY||rect.top+rect.height/2) - rect.top - d/2 + 'px';
+  btn.appendChild(circle);
+  setTimeout(()=>circle.remove(),600);
+
+  const input = document.getElementById('inputBox').value;
+  if(!input.trim()){
+    showToast('请先输入内容','warn');
+    return;
+  }
+
+  const t0 = performance.now();
+
+  let output = '';
+  if(currentMode==='encrypt'){
+    output = encryptText(input);
+    showToast('加密完成！','success');
+  } else {
+    try{
+      output = decryptMorse(input);
+      showToast('解密完成！','success');
+    } catch(err){
+      showToast('解密失败，请检查格式','error');
+      return;
+    }
+  }
+
+  const elapsed = (performance.now()-t0).toFixed(1);
+  document.getElementById('outputBox').value = output;
+  document.getElementById('outputInfo').textContent = output.length + ' 字符';
+  document.getElementById('timeInfo').textContent = '耗时 '+elapsed+'ms';
+}
+
+// ===========================
+// 辅助功能
+// ===========================
+function onInput(){
+  const v = document.getElementById('inputBox').value;
+  document.getElementById('charInfo').textContent = v.length+' 字符';
+}
+
+function clearAll(){
+  document.getElementById('inputBox').value='';
+  document.getElementById('outputBox').value='';
+  document.getElementById('charInfo').textContent='0 字符';
+  document.getElementById('outputInfo').textContent='等待转换';
+  document.getElementById('timeInfo').textContent='';
+  showToast('已清空','success');
+}
+
+function swapContent(){
+  const a=document.getElementById('inputBox'),b=document.getElementById('outputBox');
+  const t=a.value; a.value=b.value; b.value=t;
+  // 自动切换模式
+  setMode(currentMode==='encrypt'?'decrypt':'encrypt');
+  onInput();
+  showToast('已互换内容','success');
+}
+
+function copyOutput(){
+  const v = document.getElementById('outputBox').value;
+  if(!v){showToast('没有可复制的内容','warn');return}
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(v).then(()=>showToast('已复制到剪贴板','success'));
+  } else {
+    const t=document.getElementById('outputBox');
+    t.removeAttribute('readonly');t.select();
+    document.execCommand('copy');t.setAttribute('readonly','');
+    showToast('已复制到剪贴板','success');
+  }
+}
+
+async function pasteInput(){
+  try{
+    const t=await navigator.clipboard.readText();
+    document.getElementById('inputBox').value=t;
+    onInput();showToast('已粘贴','success');
+  }catch(e){showToast('无法访问剪贴板','warn')}
+}
+
+function fillPhrase(text){
+  setMode('encrypt');
+  document.getElementById('inputBox').value=text;
+  onInput();
+  doAction({clientX:0,clientY:0});
+}
+
+// ===========================
+// Toast 提示
+// ===========================
+function showToast(msg,type='success'){
+  const t=document.getElementById('toast'),icon=document.getElementById('toastIcon'),m=document.getElementById('toastMsg');
+  m.textContent=msg;
+  if(type==='success'){icon.className='fas fa-check-circle';icon.style.color='var(--success)'}
+  else if(type==='warn'){icon.className='fas fa-exclamation-circle';icon.style.color='var(--warn)'}
+  else{icon.className='fas fa-times-circle';icon.style.color='var(--danger)'}
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+// ===========================
+// 参考表
+// ===========================
+function toggleRef(){
+  const t=document.getElementById('refTable'),a=document.getElementById('refArrow');
+  t.classList.toggle('show');
+  a.style.transform=t.classList.contains('show')?'rotate(180deg)':'';
+}
+(function buildRef(){
+  const grid=document.createElement('div');
+  grid.className='ref-grid';
+  const show = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('');
+  show.forEach(ch=>{
+    const d=document.createElement('div');
+    d.className='ref-item';
+    d.innerHTML=`<span class="char">${ch}</span><span class="code">${MORSE[ch]}</span>`;
+    grid.appendChild(d);
+  });
+  document.getElementById('refTable').appendChild(grid);
+})();
+
+// ===========================
+// 额外防误触保障（JS 层面）
+// ===========================
+(function(){
+  // 禁止双击缩放
+  let last=0;
+  document.addEventListener('touchend',function(e){
+    const now=Date.now();
+    if(now-last<=300){e.preventDefault()}
+    last=now;
+  },{passive:false});
+  
+  // 禁止双指缩放
+  document.addEventListener('touchstart',function(e){
+    if(e.touches.length>1) e.preventDefault();
+  },{passive:false});
+  
+  // iOS Safari 手势缩放
+  document.addEventListener('gesturestart',function(e){e.preventDefault()},{passive:false});
+  document.addEventListener('gesturechange',function(e){e.preventDefault()},{passive:false});
+  document.addEventListener('gestureend',function(e){e.preventDefault()},{passive:false});
+  
+  // 禁止 Ctrl+滚轮 缩放（桌面端兼容）
+  document.addEventListener('wheel',function(e){
+    if(e.ctrlKey) e.preventDefault();
+  },{passive:false});
+})();
+</script>
+</body>
+</html>
